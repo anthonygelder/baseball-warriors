@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Baseball Warriors</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #0a0a0a;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      font-family: 'Arial Black', Arial, sans-serif;
+      overflow: hidden;
+    }
+    h1 {
+      color: #FFD700;
+      font-size: 24px;
+      letter-spacing: 4px;
+      text-shadow: 0 0 20px #FF6600;
+      margin-bottom: 10px;
+      text-transform: uppercase;
+    }
+    #game-container {
+      border: 2px solid #333;
+      box-shadow: 0 0 40px rgba(255, 100, 0, 0.3);
+    }
+    #controls-hint {
+      color: #888;
+      font-size: 11px;
+      margin-top: 8px;
+      font-family: monospace;
+      text-align: center;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+  <h1>⚾ Baseball Warriors</h1>
+  <div id="game-container"></div>
+  <div id="controls-hint">
+    P1 — WASD: Move &nbsp;|&nbsp; Q: Dash &nbsp;|&nbsp; J: Light Attack &nbsp;|&nbsp; K: Heavy Attack &nbsp;|&nbsp; L: Throw Ball<br>
+    P2 — Arrows: Move &nbsp;|&nbsp; /: Dash &nbsp;|&nbsp; U: Light Attack &nbsp;|&nbsp; I: Heavy Attack &nbsp;|&nbsp; O: Throw Ball<br>
+    Swing while a ball flies past to REFLECT it! P1 throw + P2 reflect = CO-OP BLAST
+  </div>
+
+  <!-- Phaser 3 -->
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
+
+  <!-- Game source — order matters -->
+  <script src="src/SoundEngine.js"></script>
+  <script src="src/config.js"></script>
+  <script src="src/player/InputHandler.js"></script>
+  <script src="src/ball/Ball.js"></script>
+  <script src="src/enemies/BaseEnemy.js"></script>
+  <script src="src/enemies/BossEnemy.js"></script>
+  <script src="src/player/Player.js"></script>
+  <script src="src/level/WaveManager.js"></script>
+  <script src="src/ui/HealthBar.js"></script>
+  <script src="src/ui/ComboCounter.js"></script>
+  <script src="src/scenes/BootScene.js"></script>
+  <script src="src/scenes/TitleScene.js"></script>
+  <script src="src/scenes/GameScene.js"></script>
+  <script src="src/scenes/UIScene.js"></script>
+  <script src="src/main.js"></script>
+</body>
+</html>
