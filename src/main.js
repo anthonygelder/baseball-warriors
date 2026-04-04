@@ -10,7 +10,7 @@ const gameConfig = {
       debug: false,
     },
   },
-  scene: [BootScene, TitleScene, GameScene, UIScene],
+  scene: [BootScene, TitleScene, GameScene, UIScene, LevelTransitionScene],
   parent: 'game-container',
   scale: {
     mode: Phaser.Scale.FIT,

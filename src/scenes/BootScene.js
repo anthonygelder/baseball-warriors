@@ -30,6 +30,10 @@ class BootScene extends Phaser.Scene {
     this._makeBleacher('bleacher');
     this._makeFence('fence');
 
+    // ── Level-specific ground tiles ──────────────────────────────────────────
+    this._makeGroundClay('ground_clay');
+    this._makeGroundGrass('ground_grass');
+
     this.scene.start('TitleScene');
   }
 
@@ -286,6 +290,47 @@ class BootScene extends Phaser.Scene {
       g.lineTo(w, y);
       g.strokePath();
     }
+    g.generateTexture(key, w, h);
+    g.destroy();
+  }
+
+  _makeGroundClay(key) {
+    // Red clay — baseball infield
+    const w = 64, h = 32;
+    const g = this.make.graphics({ x: 0, y: 0, add: false });
+    g.fillStyle(0xB5490A, 1);
+    g.fillRect(0, 0, w, h);
+    // Lighter top layer
+    g.fillStyle(0xCC5C1E, 1);
+    g.fillRect(0, 0, w, 6);
+    // Texture lines
+    g.lineStyle(1, 0x8B3308, 0.45);
+    for (let y = 10; y < h; y += 8) {
+      g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.strokePath();
+    }
+    // Gravel dots
+    g.fillStyle(0xAA4400, 0.5);
+    for (let i = 0; i < 10; i++) {
+      g.fillCircle(4 + i * 6, 18, 1.5);
+    }
+    g.generateTexture(key, w, h);
+    g.destroy();
+  }
+
+  _makeGroundGrass(key) {
+    // Mowed outfield grass with alternating stripe pattern
+    const w = 64, h = 32;
+    const g = this.make.graphics({ x: 0, y: 0, add: false });
+    g.fillStyle(0x2E7D32, 1);
+    g.fillRect(0, 0, w, h);
+    // Alternating lighter stripes (mowing lines)
+    for (let s = 0; s < w; s += 16) {
+      g.fillStyle(0x388E3C, 1);
+      g.fillRect(s, 0, 8, h);
+    }
+    // Dark top edge
+    g.fillStyle(0x1B5E20, 1);
+    g.fillRect(0, 0, w, 4);
     g.generateTexture(key, w, h);
     g.destroy();
   }

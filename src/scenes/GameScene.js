@@ -6,14 +6,24 @@ class GameScene extends Phaser.Scene {
   // ── Init ──────────────────────────────────────────────────────────────────
 
   init(data) {
-    this.numPlayers = (data && data.numPlayers) ? data.numPlayers : 2;
-    this._paused = false;
-    this._gameEnded = false;
+    this.levelIndex       = (data && data.level      !== undefined) ? data.level      : 0;
+    this.numPlayers       = (data && data.numPlayers !== undefined) ? data.numPlayers : 2;
+    this.inheritedHP      = (data && data.playerHP)  ? data.playerHP  : null;
+    this.inheritedDamage  = (data && data.totalDamage) ? data.totalDamage : 0;
+    this.inheritedElapsed = (data && data.elapsed)   ? data.elapsed   : 0;
+
+    this._paused           = false;
+    this._gameEnded        = false;
     this._totalDamageDealt = 0;
-    this._healthPickups = [];
+    this._healthPickups    = [];
+    this._bossGround       = null;
   }
 
   create() {
+    // Apply level definition
+    const def = LEVEL_DEFS[this.levelIndex];
+    CONFIG.WORLD_WIDTH = def.worldWidth;
+
     // Hit pause state
     this.hitPauseActive = false;
     this.hitPauseRemaining = 0;
@@ -22,8 +32,8 @@ class GameScene extends Phaser.Scene {
     this.comboCount = 0;
     this.comboResetTimer = 0;
 
-    // Camera lock
-    this.cameraLockX = 900;  // First zone lock
+    // Camera lock — set per level
+    this.cameraLockX = def.cameraLock;
     this.cameraUnlocked = false;
 
     // Follow target (invisible midpoint object)
@@ -45,8 +55,9 @@ class GameScene extends Phaser.Scene {
     this._particles = [];
 
     // Wave manager
-    this.waveManager = new WaveManager(this);
-    this.waveManager.startZone(0);
+    this.waveManager = new WaveManager(this, this.levelIndex);
+    this.events.once('levelCleared', () => this._onLevelCleared());
+    this.waveManager.start();
 
     // Launch UI overlay
     this.scene.launch('UIScene', { gameScene: this });
@@ -59,8 +70,8 @@ class GameScene extends Phaser.Scene {
       this._checkGameOver();
     });
 
-    // Controls hint
-    this._showControlsHint();
+    // Controls hint (first level only)
+    if (this.levelIndex === 0) this._showControlsHint();
 
     // Track run start time
     this._startTime = this.time.now;
@@ -69,40 +80,158 @@ class GameScene extends Phaser.Scene {
   // ── World building ─────────────────────────────────────────────────────────
 
   _buildWorld() {
-    const W = CONFIG.WORLD_WIDTH;
-    const H = CONFIG.HEIGHT;
+    const W   = CONFIG.WORLD_WIDTH;
+    const H   = CONFIG.HEIGHT;
+    const lvl = this.levelIndex;
 
-    // Sky gradient (layered rectangles)
-    this.add.rectangle(W / 2, H / 2, W, H, 0x87CEEB).setScrollFactor(0.05).setDepth(0);
-    // Distant clouds (parallax)
-    for (let i = 0; i < 12; i++) {
-      const cx = Phaser.Math.Between(100, W - 100);
-      const cy = Phaser.Math.Between(60, 180);
-      this._drawCloud(cx, cy);
+    // ── Sky ──────────────────────────────────────────────────────────────────
+    const skyPalette = [
+      [0x6AAED6, 0xA8D8F0],  // 0: afternoon
+      [0x1E6EA8, 0x4AAAD4],  // 1: midday stadium
+      [0xB05020, 0xE8803A],  // 2: dusk
+      [0x06061A, 0x101030],  // 3: night
+    ];
+    const [skyTop, skyBot] = skyPalette[lvl];
+    this.add.rectangle(W / 2, H * 0.3,  W, H * 0.6, skyTop).setScrollFactor(0.04).setDepth(0);
+    this.add.rectangle(W / 2, H * 0.75, W, H * 0.5, skyBot).setScrollFactor(0.04).setDepth(0);
+
+    // ── Stars (dusk / night) ─────────────────────────────────────────────────
+    const starCount = [0, 0, 18, 90][lvl];
+    for (let i = 0; i < starCount; i++) {
+      const r  = Math.random() < 0.2 ? 2 : 1;
+      const sf = Phaser.Math.FloatBetween(0.02, 0.06);
+      this.add.circle(
+        Phaser.Math.Between(0, W),
+        Phaser.Math.Between(0, H * 0.6),
+        r, 0xFFFFFF, Phaser.Math.FloatBetween(0.3, 1)
+      ).setScrollFactor(sf).setDepth(0);
     }
 
-    // Bleachers (background)
+    // ── Clouds (day levels) ──────────────────────────────────────────────────
+    if (lvl < 2) {
+      for (let i = 0; i < 10; i++) {
+        this._drawCloud(
+          Phaser.Math.Between(80, W - 80),
+          Phaser.Math.Between(40, 170)
+        );
+      }
+    }
+
+    // ── Per-level background ─────────────────────────────────────────────────
+    if      (lvl === 0) this._buildBgSandlot(W);
+    else if (lvl === 1) this._buildBgDiamond(W);
+    else if (lvl === 2) this._buildBgOutfield(W);
+    else if (lvl === 3) this._buildBgNight(W);
+  }
+
+  _buildBgSandlot(W) {
+    // Bleachers + chain-link fence (classic sandlot look)
     for (let bx = 0; bx < W; bx += 200) {
-      const bl = this.add.image(bx, CONFIG.GROUND_Y - 100, 'bleacher')
+      this.add.image(bx, CONFIG.GROUND_Y - 100, 'bleacher')
         .setOrigin(0, 1).setScrollFactor(0.3).setDepth(1);
     }
-
-    // Fences (mid-ground)
     for (let fx = 0; fx < W; fx += 32) {
       this.add.image(fx, CONFIG.GROUND_Y - 20, 'fence')
         .setOrigin(0, 1).setScrollFactor(0.65).setDepth(2);
     }
+  }
 
-    // Zone divider banners
-    const zoneNames = ['ZONE 1', 'ZONE 2', 'ZONE 3', 'BOSS LAIR'];
-    const zoneX = [0, 1200, 2800, 4200];
-    zoneX.forEach((x, i) => {
-      if (i === 0) return;
-      this.add.text(x + 10, CONFIG.GROUND_Y - 160, zoneNames[i], {
-        fontSize: '14px', fill: '#FFFF88', fontFamily: 'Arial',
-        stroke: '#000', strokeThickness: 2, alpha: 0.6,
-      }).setDepth(3);
-    });
+  _buildBgDiamond(W) {
+    // Stadium bleachers with colorful crowd
+    for (let bx = 0; bx < W; bx += 200) {
+      this.add.image(bx, CONFIG.GROUND_Y - 80, 'bleacher')
+        .setOrigin(0, 1).setScrollFactor(0.3).setDepth(1);
+    }
+    const crowdColors = [0xFF4444, 0x4488FF, 0xFFFF44, 0xFF8844, 0xFFFFFF, 0x44FF88];
+    const cg = this.add.graphics().setScrollFactor(0.3).setDepth(1.5);
+    for (let i = 0; i < 100; i++) {
+      cg.fillStyle(Phaser.Utils.Array.GetRandom(crowdColors), 0.85);
+      cg.fillCircle(Phaser.Math.Between(0, W), Phaser.Math.Between(CONFIG.GROUND_Y - 185, CONFIG.GROUND_Y - 92), 4);
+    }
+    // Scoreboard
+    this._drawScoreboard(W * 0.55, CONFIG.GROUND_Y - 170, 0.3);
+    // Stadium fence
+    for (let fx = 0; fx < W; fx += 32) {
+      this.add.image(fx, CONFIG.GROUND_Y - 20, 'fence')
+        .setOrigin(0, 1).setScrollFactor(0.65).setDepth(2).setTint(0x999999);
+    }
+  }
+
+  _buildBgOutfield(W) {
+    // Bleachers tinted dusk
+    for (let bx = 0; bx < W; bx += 200) {
+      this.add.image(bx, CONFIG.GROUND_Y - 50, 'bleacher')
+        .setOrigin(0, 1).setScrollFactor(0.25).setDepth(1).setTint(0xDD8844);
+    }
+    // Outfield wall — green panels with yellow home-run stripe
+    const wallG = this.add.graphics().setScrollFactor(0.65).setDepth(2);
+    for (let wx = 0; wx < W; wx += 72) {
+      wallG.fillStyle(0x1A5E20, 1);
+      wallG.fillRect(wx, CONFIG.GROUND_Y - 132, 70, 122);
+      wallG.lineStyle(1, 0x2E7D32, 0.7);
+      wallG.strokeRect(wx, CONFIG.GROUND_Y - 132, 70, 122);
+      wallG.fillStyle(0xFFD700, 1);
+      wallG.fillRect(wx, CONFIG.GROUND_Y - 132, 70, 7);
+    }
+    // Warning track (ochre strip below wall)
+    const trackG = this.add.graphics().setScrollFactor(0.85).setDepth(2.5);
+    trackG.fillStyle(0x9B6A3C, 0.75);
+    trackG.fillRect(0, CONFIG.GROUND_Y - 32, W, 32);
+  }
+
+  _buildBgNight(W) {
+    // Dark crowd silhouettes
+    const silG = this.add.graphics().setScrollFactor(0.2).setDepth(1);
+    silG.fillStyle(0x0D0D22, 1);
+    for (let sx = 0; sx < W; sx += 14) {
+      const sh = Phaser.Math.Between(28, 68);
+      silG.fillRect(sx, CONFIG.GROUND_Y - 190 - sh, 11, sh + 8);
+      silG.fillCircle(sx + 5, CONFIG.GROUND_Y - 192 - sh, 7);
+    }
+    // Stadium light poles
+    const lightG = this.add.graphics().setScrollFactor(0.35).setDepth(2);
+    for (let lx = 160; lx < W; lx += 380) {
+      lightG.fillStyle(0x888888, 0.8);
+      lightG.fillRect(lx - 5, CONFIG.GROUND_Y - 290, 10, 290);
+      lightG.fillRect(lx - 55, CONFIG.GROUND_Y - 295, 110, 8);
+      // Light banks
+      lightG.fillStyle(0xFFFFCC, 1);
+      lightG.fillRect(lx - 53, CONFIG.GROUND_Y - 308, 44, 12);
+      lightG.fillRect(lx +  9, CONFIG.GROUND_Y - 308, 44, 12);
+      // Glow
+      lightG.fillStyle(0xFFFFAA, 0.08);
+      lightG.fillCircle(lx - 31, CONFIG.GROUND_Y - 302, 34);
+      lightG.fillCircle(lx + 31, CONFIG.GROUND_Y - 302, 34);
+    }
+  }
+
+  _drawScoreboard(cx, cy, sf) {
+    const sbW = 300, sbH = 90;
+    const g = this.add.graphics().setScrollFactor(sf).setDepth(1.8);
+    g.fillStyle(0x080808, 1);
+    g.fillRect(cx - sbW / 2, cy - sbH, sbW, sbH);
+    g.lineStyle(3, 0xFFD700, 1);
+    g.strokeRect(cx - sbW / 2, cy - sbH, sbW, sbH);
+    // Header
+    g.fillStyle(0xFFD700, 1);
+    g.fillRect(cx - sbW / 2, cy - sbH, sbW, 16);
+    // Grid
+    g.lineStyle(1, 0x2A2A2A, 1);
+    for (let c = 1; c < 6; c++) {
+      const gx = cx - sbW / 2 + c * (sbW / 6);
+      g.beginPath(); g.moveTo(gx, cy - sbH + 16); g.lineTo(gx, cy); g.strokePath();
+    }
+    g.beginPath();
+    g.moveTo(cx - sbW / 2, cy - sbH + 38);
+    g.lineTo(cx + sbW / 2, cy - sbH + 38);
+    g.strokePath();
+    // Dots simulating LED score digits
+    g.fillStyle(0xFF4400, 0.8);
+    for (let r = 0; r < 2; r++) {
+      for (let c = 0; c < 5; c++) {
+        g.fillCircle(cx - sbW / 2 + 22 + c * (sbW / 6), cy - sbH + 50 + r * 18, 4);
+      }
+    }
   }
 
   _drawCloud(cx, cy) {
@@ -115,53 +244,134 @@ class GameScene extends Phaser.Scene {
   }
 
   _buildLevel() {
-    // Ground (static physics)
-    this.ground = this.physics.add.staticGroup();
-    const groundH = 32;
-    const tileW = 64;
+    const W       = CONFIG.WORLD_WIDTH;
+    const def     = LEVEL_DEFS[this.levelIndex];
+    const tileKey = def.groundKey;
+    const tileW   = 64, groundH = 32;
 
-    for (let tx = 0; tx < CONFIG.WORLD_WIDTH; tx += tileW) {
-      const tile = this.ground.create(tx + tileW / 2, CONFIG.GROUND_Y + groundH / 2, 'ground');
+    // Ground tiles (static physics)
+    this.ground = this.physics.add.staticGroup();
+    for (let tx = 0; tx < W; tx += tileW) {
+      const tile = this.ground.create(tx + tileW / 2, CONFIG.GROUND_Y + groundH / 2, tileKey);
       tile.setDepth(4);
       tile.refreshBody();
     }
 
-    // Visual ground fill below tiles
-    const groundFill = this.add.rectangle(
-      CONFIG.WORLD_WIDTH / 2,
-      CONFIG.GROUND_Y + 60,
-      CONFIG.WORLD_WIDTH,
-      120,
-      0x5A3D0A
-    ).setDepth(3);
+    // Ground fill color below tiles per level
+    const fillColors = [0x5A3D0A, 0x7A2E08, 0x1B5E20, 0x7A2E08];
+    this.add.rectangle(W / 2, CONFIG.GROUND_Y + 60, W, 120, fillColors[this.levelIndex]).setDepth(3);
 
-    // Baseball diamond markings (decorative)
-    const diamondG = this.add.graphics().setDepth(3);
-    diamondG.lineStyle(2, 0xFFFFFF, 0.25);
-    // Home plate area ~x=400
-    diamondG.strokeRect(300, CONFIG.GROUND_Y - 160, 200, 160);
-    // Lines
-    diamondG.beginPath();
-    diamondG.moveTo(500, CONFIG.GROUND_Y);
-    diamondG.lineTo(700, CONFIG.GROUND_Y - 80);
-    diamondG.strokePath();
-    diamondG.beginPath();
-    diamondG.moveTo(300, CONFIG.GROUND_Y);
-    diamondG.lineTo(100, CONFIG.GROUND_Y - 80);
-    diamondG.strokePath();
+    // Level-specific ground decorations
+    if      (this.levelIndex === 0) this._decorateSandlot();
+    else if (this.levelIndex === 1) this._decorateDiamond();
+    else if (this.levelIndex === 2) this._decorateOutfield();
+    else if (this.levelIndex === 3) this._decorateMound();
 
-    // "Boss arena" platform raises slightly
-    const bossGround = this.physics.add.staticGroup();
-    const bossPlat = bossGround.create(4600, CONFIG.GROUND_Y - 8, 'ground');
-    bossPlat.setScale(20, 1).refreshBody();
-    bossPlat.setDepth(4);
-    this._bossGround = bossGround;
+    // Boss platform (level 3 only)
+    if (this.levelIndex === 3) {
+      this._bossGround = this.physics.add.staticGroup();
+      const bossPlat = this._bossGround.create(W / 2, CONFIG.GROUND_Y - 8, tileKey);
+      bossPlat.setScale(Math.ceil(W / tileW), 1).refreshBody();
+      bossPlat.setDepth(4);
+    }
+  }
+
+  _decorateSandlot() {
+    const g = this.add.graphics().setDepth(3.5);
+    g.lineStyle(2, 0xFFFFFF, 0.2);
+    g.strokeRect(200, CONFIG.GROUND_Y - 150, 180, 150);
+    g.beginPath(); g.moveTo(380, CONFIG.GROUND_Y); g.lineTo(560, CONFIG.GROUND_Y - 70); g.strokePath();
+    g.beginPath(); g.moveTo(200, CONFIG.GROUND_Y); g.lineTo(40,  CONFIG.GROUND_Y - 60); g.strokePath();
+  }
+
+  _decorateDiamond() {
+    const g  = this.add.graphics().setDepth(3.5);
+    const hp = { x: 220, y: CONFIG.GROUND_Y - 5 };
+
+    // Infield clay circle
+    g.fillStyle(0xCC6633, 0.2);
+    g.fillCircle(820, CONFIG.GROUND_Y, 320);
+
+    // Foul lines
+    g.lineStyle(3, 0xFFFFFF, 0.55);
+    g.beginPath(); g.moveTo(hp.x, hp.y); g.lineTo(hp.x + 700, hp.y - 90); g.strokePath();
+    g.beginPath(); g.moveTo(hp.x, hp.y); g.lineTo(hp.x - 180, hp.y - 70); g.strokePath();
+
+    // Bases
+    [
+      { x: 820,  y: CONFIG.GROUND_Y - 90 },  // 2nd
+      { x: 1150, y: CONFIG.GROUND_Y - 8  },  // 1st
+      { x: 490,  y: CONFIG.GROUND_Y - 8  },  // 3rd
+    ].forEach(b => {
+      g.fillStyle(0xFFFFFF, 0.85);
+      g.fillRect(b.x - 10, b.y - 10, 20, 20);
+    });
+
+    // Home plate
+    g.fillStyle(0xFFFFFF, 0.9);
+    g.fillRect(hp.x - 13, hp.y - 12, 26, 22);
+
+    // Pitcher's mound
+    const midX = (hp.x + 1150) / 2;
+    g.fillStyle(0xCC6633, 0.45);
+    g.fillEllipse(midX, CONFIG.GROUND_Y - 5, 100, 24);
+    g.fillStyle(0xFFFFFF, 0.85);
+    g.fillRect(midX - 13, CONFIG.GROUND_Y - 13, 26, 8);
+  }
+
+  _decorateOutfield() {
+    const W = CONFIG.WORLD_WIDTH;
+    const g = this.add.graphics().setDepth(3.5);
+    // Mowing stripes
+    for (let sx = 0; sx < W; sx += 80) {
+      g.fillStyle(0x2E7D32, 0.25);
+      g.fillRect(sx, CONFIG.GROUND_Y - 32, 40, 32);
+      g.fillStyle(0x3A9040, 0.25);
+      g.fillRect(sx + 40, CONFIG.GROUND_Y - 32, 40, 32);
+    }
+    // Warning track line at ground surface
+    g.lineStyle(4, 0x9B6A3C, 0.6);
+    g.beginPath(); g.moveTo(0, CONFIG.GROUND_Y - 28); g.lineTo(W, CONFIG.GROUND_Y - 28); g.strokePath();
+  }
+
+  _decorateMound() {
+    const W  = CONFIG.WORLD_WIDTH;
+    const cx = W * 0.5;
+    const g  = this.add.graphics().setDepth(3.5);
+
+    // Spotlight cones from light poles
+    g.fillStyle(0xFFFFAA, 0.04);
+    for (let lx = 160; lx < W; lx += 380) {
+      g.fillTriangle(lx, CONFIG.GROUND_Y - 270, lx - 170, CONFIG.GROUND_Y, lx + 170, CONFIG.GROUND_Y);
+    }
+
+    // Pitcher's mound
+    g.fillStyle(0xAA5522, 0.55);
+    g.fillEllipse(cx, CONFIG.GROUND_Y - 6, 130, 28);
+    g.fillStyle(0xFFFFFF, 0.9);
+    g.fillRect(cx - 14, CONFIG.GROUND_Y - 15, 28, 8);
+
+    // Home plate + batter's boxes
+    const homeX = 220;
+    g.fillStyle(0xFFFFFF, 0.9);
+    g.fillRect(homeX - 13, CONFIG.GROUND_Y - 14, 26, 22);
+    g.lineStyle(2, 0xFFFFFF, 0.45);
+    g.strokeRect(homeX - 44, CONFIG.GROUND_Y - 34, 34, 38);
+    g.strokeRect(homeX + 10, CONFIG.GROUND_Y - 34, 34, 38);
   }
 
   _createPlayers() {
-    this.player1 = new Player(this, 180, CONFIG.GROUND_Y - 40, 0);
-    this.player2 = this.numPlayers >= 2 ? new Player(this, 260, CONFIG.GROUND_Y - 40, 1) : null;
+    this.player1 = new Player(this, 160, CONFIG.GROUND_Y - 40, 0);
+    this.player2 = this.numPlayers >= 2 ? new Player(this, 240, CONFIG.GROUND_Y - 40, 1) : null;
     this._players = this.player2 ? [this.player1, this.player2] : [this.player1];
+
+    // Restore HP carried over from previous level
+    if (this.inheritedHP) {
+      this.player1.hp = Math.max(1, this.inheritedHP[0] ?? this.player1.maxHP);
+      if (this.player2 && this.inheritedHP[1] !== undefined) {
+        this.player2.hp = Math.max(1, this.inheritedHP[1]);
+      }
+    }
   }
 
   _createPhysicsGroups() {
@@ -186,15 +396,15 @@ class GameScene extends Phaser.Scene {
   _setupColliders() {
     // Players on ground
     this.physics.add.collider(this.player1.sprite, this.ground);
-    this.physics.add.collider(this.player1.sprite, this._bossGround);
+    if (this._bossGround) this.physics.add.collider(this.player1.sprite, this._bossGround);
     if (this.player2) {
       this.physics.add.collider(this.player2.sprite, this.ground);
-      this.physics.add.collider(this.player2.sprite, this._bossGround);
+      if (this._bossGround) this.physics.add.collider(this.player2.sprite, this._bossGround);
     }
 
     // Enemies on ground
     this.physics.add.collider(this.enemies, this.ground);
-    this.physics.add.collider(this.enemies, this._bossGround);
+    if (this._bossGround) this.physics.add.collider(this.enemies, this._bossGround);
 
     // Balls vs enemies
     this.physics.add.overlap(
@@ -218,8 +428,9 @@ class GameScene extends Phaser.Scene {
   }
 
   _setupCamera() {
+    const bgColors = [0x87CEEB, 0x2678B0, 0xB05020, 0x06061A];
     this.cameras.main.setBounds(0, 0, CONFIG.WORLD_WIDTH, CONFIG.HEIGHT);
-    this.cameras.main.setBackgroundColor(0x87CEEB);
+    this.cameras.main.setBackgroundColor(bgColors[this.levelIndex] || 0x87CEEB);
     this.cameras.main.startFollow(this.player1.sprite, false, 0.08, 0.08);
     this._useCustomFollow = true;
   }
@@ -341,6 +552,39 @@ class GameScene extends Phaser.Scene {
   }
 
   // ── Pause ─────────────────────────────────────────────────────────────────
+
+  // ── Level transition ──────────────────────────────────────────────────────
+
+  _onLevelCleared() {
+    if (this._gameEnded) return;
+
+    // Spawn health pickup reward
+    const def  = LEVEL_DEFS[this.levelIndex];
+    const midX = def.spawnX[Math.floor(def.spawnX.length / 2)];
+    this.spawnHealthPickup(midX, CONFIG.GROUND_Y - 30);
+
+    // Unlock camera so player can reach pickup
+    this.unlockCamera(CONFIG.WORLD_WIDTH);
+    this.showZoneTitle('LEVEL CLEAR!');
+
+    this.time.delayedCall(2500, () => {
+      if (this._gameEnded) return;
+      this._gameEnded = true;
+      this.cameras.main.fade(600, 0, 0, 0);
+      this.time.delayedCall(600, () => {
+        const playerHP = [this.player1.hp];
+        if (this.player2) playerHP.push(this.player2.hp);
+        if (this.scene.isActive('UIScene')) this.scene.stop('UIScene');
+        this.scene.start('LevelTransitionScene', {
+          levelIndex:  this.levelIndex,
+          numPlayers:  this.numPlayers,
+          playerHP,
+          totalDamage: this._totalDamageDealt + this.inheritedDamage,
+          elapsed:     (this.time.now - this._startTime) + this.inheritedElapsed,
+        });
+      });
+    });
+  }
 
   _togglePause() {
     if (this._gameEnded) return;
@@ -754,9 +998,10 @@ class GameScene extends Phaser.Scene {
   // ── Win / lose ────────────────────────────────────────────────────────────
 
   _getElapsedTime() {
-    const elapsed = Math.floor((this.time.now - this._startTime) / 1000);
-    const mins = Math.floor(elapsed / 60);
-    const secs = elapsed % 60;
+    const totalMs = (this.time.now - this._startTime) + this.inheritedElapsed;
+    const elapsed = Math.floor(totalMs / 1000);
+    const mins    = Math.floor(elapsed / 60);
+    const secs    = elapsed % 60;
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   }
 
@@ -780,11 +1025,12 @@ class GameScene extends Phaser.Scene {
         stroke: '#000000', strokeThickness: 3,
       }).setOrigin(0.5).setDepth(100);
 
-      this.add.text(x, CONFIG.HEIGHT / 2 + 40, `Damage: ${Math.ceil(this._totalDamageDealt)}   Combo: ${this.comboCount}   Time: ${this._getElapsedTime()}`, {
+      this.add.text(x, CONFIG.HEIGHT / 2 + 40, `Total Damage: ${Math.ceil(this._totalDamageDealt + this.inheritedDamage)}   Combo: ${this.comboCount}   Time: ${this._getElapsedTime()}`, {
         fontSize: '16px', fill: '#88FFFF', fontFamily: 'Arial',
       }).setOrigin(0.5).setDepth(100);
 
-      this.time.delayedCall(4000, () => {
+      this.time.delayedCall(4500, () => {
+        if (this.scene.isActive('UIScene')) this.scene.stop('UIScene');
         this.scene.start('TitleScene');
       });
     });
@@ -802,11 +1048,12 @@ class GameScene extends Phaser.Scene {
         stroke: '#000000', strokeThickness: 8,
       }).setOrigin(0.5).setDepth(100);
 
-      this.add.text(x, CONFIG.HEIGHT / 2 + 10, `Damage: ${Math.ceil(this._totalDamageDealt)}   Time: ${this._getElapsedTime()}`, {
+      this.add.text(x, CONFIG.HEIGHT / 2 + 10, `Damage: ${Math.ceil(this._totalDamageDealt + this.inheritedDamage)}   Time: ${this._getElapsedTime()}`, {
         fontSize: '16px', fill: '#FFAAAA', fontFamily: 'Arial',
       }).setOrigin(0.5).setDepth(100);
 
       this.time.delayedCall(3500, () => {
+        if (this.scene.isActive('UIScene')) this.scene.stop('UIScene');
         this.scene.start('TitleScene');
       });
     });

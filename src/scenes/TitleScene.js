@@ -173,7 +173,7 @@ class TitleScene extends Phaser.Scene {
   _startGame(numPlayers) {
     this.cameras.main.fade(400, 0, 0, 0);
     this.time.delayedCall(400, () => {
-      this.scene.start('GameScene', { numPlayers });
+      this.scene.start('GameScene', { numPlayers, level: 0 });
     });
   }
 }

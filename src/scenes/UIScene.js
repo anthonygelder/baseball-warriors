@@ -32,6 +32,13 @@ class UIScene extends Phaser.Scene {
     // ── Throw/dash cooldown indicators ───────────────────────────────────────
     this._cooldownG = this.add.graphics().setScrollFactor(0).setDepth(100);
 
+    // ── Level indicator (bottom left) ────────────────────────────────────────
+    const lvlDef = LEVEL_DEFS[gs.levelIndex] || LEVEL_DEFS[0];
+    this.add.text(8, CONFIG.HEIGHT - 10, `LVL ${gs.levelIndex + 1}  ${lvlDef.name.toUpperCase()}`, {
+      fontSize: '11px', fill: '#556677', fontFamily: 'Arial',
+      stroke: '#000000', strokeThickness: 2,
+    }).setScrollFactor(0).setDepth(100).setOrigin(0, 1);
+
     // ── Mute button (top right) ───────────────────────────────────────────────
     this._muteBtn = this.add.text(CONFIG.WIDTH - 12, 12, 'SFX: ON', {
       fontSize: '12px', fill: '#AAAAAA', fontFamily: 'Arial',
