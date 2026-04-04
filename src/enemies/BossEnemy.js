@@ -18,6 +18,7 @@ class BossEnemy extends BaseEnemy {
     this.throwCooldown = 0;
     this.throwInterval = 2800;
     this.rageModeActive = false;
+    this._windingUp = false;
 
     // Phase announcement text
     this._phaseText = scene.add.text(x, y - 120, '', {
@@ -42,9 +43,17 @@ class BossEnemy extends BaseEnemy {
     // Ball throwing (phase 2+)
     if (this.phase >= 2 && this.state !== EnemyState.STUNNED && this.state !== EnemyState.DEAD) {
       this.throwCooldown -= delta;
+
+      // Wind-up telegraph 600ms before throw
+      if (!this._windingUp && this.throwCooldown > 0 && this.throwCooldown <= 600) {
+        this._startWindup();
+      }
+
       if (this.throwCooldown <= 0) {
         this._throwBall();
         this.throwCooldown = this.throwInterval;
+        this._windingUp = false;
+        if (this.phase < 3) this.clearTint();
       }
     }
 
@@ -56,6 +65,7 @@ class BossEnemy extends BaseEnemy {
     this.phase = 2;
     this.throwCooldown = 1000;
     this.throwInterval = 2400;
+    this._windingUp = false;
     this._announcePhase('PHASE 2: RAPID FIRE!');
 
     if (this.scene.cameras && this.scene.cameras.main) {
@@ -68,6 +78,7 @@ class BossEnemy extends BaseEnemy {
   _enterPhase3() {
     this.phase = 3;
     this.rageModeActive = true;
+    this._windingUp = false;
     this.speed = CONFIG.BOSS_SPEED * 1.7;
     this.attackDamage = CONFIG.BOSS_DAMAGE * 1.4;
     this.attackDelay = 600;
@@ -110,6 +121,14 @@ class BossEnemy extends BaseEnemy {
     });
   }
 
+  _startWindup() {
+    this._windingUp = true;
+    if (this.phase < 3) this.setTint(0xFFDD00);
+    if (this.scene.showHitText) {
+      this.scene.showHitText(this.x, this.y - 90, 'INCOMING!', '#FFDD00', 14);
+    }
+  }
+
   _throwBall() {
     if (!this.target || !this.scene.spawnBossball) return;
 
@@ -126,6 +145,11 @@ class BossEnemy extends BaseEnemy {
   }
 
   takeDamage(amount, knockbackX = 0, knockbackY = -80) {
+    // Cancel wind-up when hit
+    if (this._windingUp) {
+      this._windingUp = false;
+      if (this.phase < 3) this.clearTint();
+    }
     // Boss takes reduced knockback
     super.takeDamage(amount, knockbackX * 0.4, knockbackY * 0.4);
   }

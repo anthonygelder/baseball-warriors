@@ -7,6 +7,10 @@ class GameScene extends Phaser.Scene {
 
   init(data) {
     this.numPlayers = (data && data.numPlayers) ? data.numPlayers : 2;
+    this._paused = false;
+    this._gameEnded = false;
+    this._totalDamageDealt = 0;
+    this._healthPickups = [];
   }
 
   create() {
@@ -57,6 +61,9 @@ class GameScene extends Phaser.Scene {
 
     // Controls hint
     this._showControlsHint();
+
+    // Track run start time
+    this._startTime = this.time.now;
   }
 
   // ── World building ─────────────────────────────────────────────────────────
@@ -220,6 +227,9 @@ class GameScene extends Phaser.Scene {
   // ── Update ────────────────────────────────────────────────────────────────
 
   update(time, delta) {
+    // Pause
+    if (this._paused) return;
+
     // Hit pause — freeze game logic
     if (this.hitPauseActive) {
       this.hitPauseRemaining -= delta;
@@ -259,6 +269,9 @@ class GameScene extends Phaser.Scene {
 
     // Camera: follow midpoint of living players
     this._updateCamera(delta);
+
+    // Health pickups
+    this._updateHealthPickups();
 
     // Wave manager
     this.waveManager.update(time, delta);
@@ -327,6 +340,74 @@ class GameScene extends Phaser.Scene {
     this.cameraLockX = newLockX;
   }
 
+  // ── Pause ─────────────────────────────────────────────────────────────────
+
+  _togglePause() {
+    if (this._gameEnded) return;
+    this._paused = !this._paused;
+    if (this._paused) {
+      this.physics.pause();
+      this.tweens.pauseAll();
+    } else {
+      this.physics.resume();
+      this.tweens.resumeAll();
+    }
+    this.events.emit('pauseToggled', this._paused);
+  }
+
+  // ── Health pickups ────────────────────────────────────────────────────────
+
+  spawnHealthPickup(x, y) {
+    const g = this.add.graphics().setDepth(12);
+    const s = 14;
+    g.fillStyle(0xFF3333, 1);
+    g.fillRect(-s / 2, -4, s, 8);
+    g.fillRect(-4, -s / 2, 8, s);
+    g.fillStyle(0xFF8888, 0.25);
+    g.fillCircle(0, 0, s + 2);
+    g.setPosition(x, y - 15);
+
+    this.tweens.add({
+      targets: g,
+      y: y - 25,
+      duration: 700,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+
+    this._healthPickups.push({ g, x, y: y - 15, alive: true });
+  }
+
+  _updateHealthPickups() {
+    if (!this._healthPickups.length) return;
+    for (let i = this._healthPickups.length - 1; i >= 0; i--) {
+      const pickup = this._healthPickups[i];
+      if (!pickup.alive) { this._healthPickups.splice(i, 1); continue; }
+      for (const p of this._players) {
+        if (p.isDead) continue;
+        if (Math.abs(p.sprite.x - pickup.x) < 32 && Math.abs(p.sprite.y - pickup.y) < 44) {
+          this._collectHealth(pickup);
+          break;
+        }
+      }
+    }
+  }
+
+  _collectHealth(pickup) {
+    pickup.alive = false;
+    const px = pickup.x, py = pickup.y;
+    pickup.g.destroy();
+    for (const p of this._players) {
+      if (!p.isDead) {
+        p.hp = Math.min(p.maxHP, p.hp + 30);
+        this.events.emit('playerHPChanged', p);
+      }
+    }
+    this.showHitText(px, py - 20, '+30 HP', '#44FF88', 18);
+    SoundEngine.milestone(0);
+  }
+
   // ── Ball spawning ─────────────────────────────────────────────────────────
 
   spawnBall(owner, x, y, vx, vy) {
@@ -380,6 +461,10 @@ class GameScene extends Phaser.Scene {
     this.triggerHitPause(ball.isCoop ? CONFIG.HIT_PAUSE_PERFECT : CONFIG.HIT_PAUSE_NORMAL);
     this.spawnHitParticles(ball.x, ball.y, true);
     this.cameras.main.shake(ball.isCoop ? 140 : 70, ball.isCoop ? 0.012 : 0.006);
+
+    const dmgColor = ball.isCoop ? '#FF8800' : (ball.isPerfectHit ? '#FFD700' : '#88CCFF');
+    this.showDamageNumber(ball.x, ball.y - 20, ball.damage, dmgColor);
+    this._totalDamageDealt += ball.damage;
 
     if (ball.isPerfectHit) {
       this.showHitText(ball.x, ball.y - 30, 'SMASH!', '#FFD700');
@@ -441,6 +526,7 @@ class GameScene extends Phaser.Scene {
 
   resetCombo() {
     this.comboCount = 0;
+    this.comboResetTimer = 0;
     this._homeRunActive = false;
     this.events.emit('comboChanged', 0);
   }
@@ -507,6 +593,11 @@ class GameScene extends Phaser.Scene {
         });
       }
     }
+
+    // Cap particle count — remove oldest first
+    if (this._particles.length > CONFIG.MAX_PARTICLES) {
+      this._particles.splice(0, this._particles.length - CONFIG.MAX_PARTICLES);
+    }
   }
 
   spawnDeathParticles(x, y, color) {
@@ -565,6 +656,25 @@ class GameScene extends Phaser.Scene {
       scaleY: 1.3,
       duration: 900,
       ease: 'Power2',
+      onComplete: () => t.destroy(),
+    });
+  }
+
+  showDamageNumber(x, y, amount, color = '#FFFFFF') {
+    const t = this.add.text(x + Phaser.Math.Between(-10, 10), y, `+${Math.ceil(amount)}`, {
+      fontSize: '15px',
+      fill: color,
+      fontFamily: 'Arial Black',
+      stroke: '#000000',
+      strokeThickness: 3,
+    }).setOrigin(0.5).setDepth(50);
+
+    this.tweens.add({
+      targets: t,
+      y: y - 38,
+      alpha: 0,
+      duration: 650,
+      ease: 'Power1',
       onComplete: () => t.destroy(),
     });
   }
@@ -643,8 +753,16 @@ class GameScene extends Phaser.Scene {
 
   // ── Win / lose ────────────────────────────────────────────────────────────
 
+  _getElapsedTime() {
+    const elapsed = Math.floor((this.time.now - this._startTime) / 1000);
+    const mins = Math.floor(elapsed / 60);
+    const secs = elapsed % 60;
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  }
+
   onBossDefeated() {
     this.waveManager.gameWon = true;
+    this._gameEnded = true;
 
     this.time.delayedCall(800, () => {
       this.cameras.main.shake(300, 0.015);
@@ -652,18 +770,18 @@ class GameScene extends Phaser.Scene {
 
     this.time.delayedCall(1500, () => {
       const x = this.cameras.main.scrollX + CONFIG.WIDTH / 2;
-      this.add.text(x, CONFIG.HEIGHT / 2 - 60, 'YOU WIN!', {
+      this.add.text(x, CONFIG.HEIGHT / 2 - 70, 'YOU WIN!', {
         fontSize: '56px', fill: '#FFD700', fontFamily: 'Arial Black',
         stroke: '#000000', strokeThickness: 8,
       }).setOrigin(0.5).setDepth(100);
 
-      this.add.text(x, CONFIG.HEIGHT / 2 + 10, 'The Sandlot is yours.', {
+      this.add.text(x, CONFIG.HEIGHT / 2, 'The Sandlot is yours.', {
         fontSize: '22px', fill: '#FFFFFF', fontFamily: 'Arial',
         stroke: '#000000', strokeThickness: 3,
       }).setOrigin(0.5).setDepth(100);
 
-      const combo = this.add.text(x, CONFIG.HEIGHT / 2 + 50, `Final Combo: ${this.comboCount}`, {
-        fontSize: '18px', fill: '#88FFFF', fontFamily: 'Arial',
+      this.add.text(x, CONFIG.HEIGHT / 2 + 40, `Damage: ${Math.ceil(this._totalDamageDealt)}   Combo: ${this.comboCount}   Time: ${this._getElapsedTime()}`, {
+        fontSize: '16px', fill: '#88FFFF', fontFamily: 'Arial',
       }).setOrigin(0.5).setDepth(100);
 
       this.time.delayedCall(4000, () => {
@@ -675,12 +793,17 @@ class GameScene extends Phaser.Scene {
   _checkGameOver() {
     const allDead = this._players.every(p => p.isDead);
     if (!allDead) return;
+    this._gameEnded = true;
 
     this.time.delayedCall(1200, () => {
       const x = this.cameras.main.scrollX + CONFIG.WIDTH / 2;
-      this.add.text(x, CONFIG.HEIGHT / 2 - 40, 'GAME OVER', {
+      this.add.text(x, CONFIG.HEIGHT / 2 - 50, 'GAME OVER', {
         fontSize: '56px', fill: '#FF2200', fontFamily: 'Arial Black',
         stroke: '#000000', strokeThickness: 8,
+      }).setOrigin(0.5).setDepth(100);
+
+      this.add.text(x, CONFIG.HEIGHT / 2 + 10, `Damage: ${Math.ceil(this._totalDamageDealt)}   Time: ${this._getElapsedTime()}`, {
+        fontSize: '16px', fill: '#FFAAAA', fontFamily: 'Arial',
       }).setOrigin(0.5).setDepth(100);
 
       this.time.delayedCall(3500, () => {

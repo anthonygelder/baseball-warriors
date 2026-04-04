@@ -44,6 +44,10 @@ class ComboCounter {
       this._bases.push({ g, t, lit: false, x: bx, y: y + 80 });
     }
 
+    // Reset timer bar
+    this._timerBar = scene.add.graphics().setScrollFactor(0).setDepth(100);
+    this._timerBarW = 96;
+
     this.setCombo(0);
   }
 
@@ -111,6 +115,23 @@ class ComboCounter {
         duration: 400,
       });
     });
+  }
+
+  setResetTimer(ratio) {
+    this._timerBar.clear();
+    if (ratio <= 0 || this._combo === 0) return;
+
+    const bw = this._timerBarW;
+    const bh = 3;
+    const bx = this._x - bw / 2;
+    const by = this._y + 105;
+
+    this._timerBar.fillStyle(0x333333, 0.5);
+    this._timerBar.fillRect(bx, by, bw, bh);
+
+    const color = ratio > 0.5 ? 0x44FFAA : (ratio > 0.25 ? 0xFFDD44 : 0xFF4444);
+    this._timerBar.fillStyle(color, 0.9);
+    this._timerBar.fillRect(bx, by, bw * ratio, bh);
   }
 
   // Called each frame to decay visibility when combo is 0

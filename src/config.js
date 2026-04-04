@@ -61,4 +61,10 @@ const CONFIG = {
   HIT_PAUSE_NORMAL: 45,
   HIT_PAUSE_HEAVY: 80,
   HIT_PAUSE_PERFECT: 110,
+
+  // Ball
+  BALL_LIFETIME: 6000,
+
+  // Particles
+  MAX_PARTICLES: 120,
 };

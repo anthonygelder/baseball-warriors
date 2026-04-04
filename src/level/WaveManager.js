@@ -141,6 +141,13 @@ class WaveManager {
     // Tell player why the camera is about to move
     this.scene.showZoneTitle('ZONE CLEAR!  →  ADVANCE');
 
+    // Spawn health pickup for clearing the zone (not boss zone)
+    if (this.currentZone < 3 && this.scene.spawnHealthPickup) {
+      const def = ZONE_DEFS[this.currentZone];
+      const midX = def.spawnX[Math.floor(def.spawnX.length / 2)];
+      this.scene.spawnHealthPickup(midX, CONFIG.GROUND_Y - 30);
+    }
+
     this.scene.time.delayedCall(1200, () => {
       this.scene.unlockCamera(ZONE_DEFS[nextZone].lockX);
       this.scene.time.delayedCall(2000, () => {

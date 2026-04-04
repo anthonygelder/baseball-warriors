@@ -4,6 +4,8 @@
 // until the AudioContext is allowed to run.
 const SoundEngine = (() => {
   let _ctx = null;
+  let _masterGain = null;
+  let _muted = false;
 
   function _ctx_() {
     if (_ctx) return _ctx;
@@ -11,6 +13,14 @@ const SoundEngine = (() => {
     if (!AC) return null;
     _ctx = new AC();
     return _ctx;
+  }
+
+  function _getMaster(c) {
+    if (_masterGain) return _masterGain;
+    _masterGain = c.createGain();
+    _masterGain.gain.value = 1;
+    _masterGain.connect(c.destination);
+    return _masterGain;
   }
 
   function _resume() {
@@ -36,7 +46,7 @@ const SoundEngine = (() => {
     gain.gain.setValueAtTime(vol, c.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + dur);
     osc.connect(gain);
-    gain.connect(c.destination);
+    gain.connect(_getMaster(c));
     osc.start(c.currentTime);
     osc.stop(c.currentTime + dur + 0.01);
   }
@@ -55,7 +65,7 @@ const SoundEngine = (() => {
     gain.gain.setValueAtTime(vol, c.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + dur);
     src.connect(gain);
-    gain.connect(c.destination);
+    gain.connect(_getMaster(c));
     src.start(c.currentTime);
   }
 
@@ -125,5 +135,14 @@ const SoundEngine = (() => {
         setTimeout(() => _tone(f * 2.5, 'sine',   0.14, 0.14), 180);
       }
     },
+
+    // ── Volume control ───────────────────────────────────────────────────────
+    toggleMute() {
+      _muted = !_muted;
+      const c = _ctx_();
+      if (c) _getMaster(c).gain.setValueAtTime(_muted ? 0 : 1, c.currentTime);
+      return _muted;
+    },
+    isMuted() { return _muted; },
   };
 })();

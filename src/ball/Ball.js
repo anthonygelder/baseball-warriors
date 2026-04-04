@@ -16,7 +16,7 @@ class Ball extends Phaser.Physics.Arcade.Sprite {
     this.isCoop = false;       // P1 throw, P2 reflect (or vice versa)
     this.hitEnemies = new Set();  // Enemies hit this flight (prevent multi-hit)
     this.lifetime = 0;
-    this.maxLifetime = 4000;   // ms before auto-destroy
+    this.maxLifetime = CONFIG.BALL_LIFETIME;
 
     // Trail
     this._trail = [];

@@ -335,11 +335,11 @@ class Player {
     this.attackHitEnemies.clear();
 
     if (this.lightComboStep === 2) {
-      this.attackDamage = CONFIG.LIGHT_DAMAGE * 1.2;
+      this.attackDamage = CONFIG.LIGHT_DAMAGE * 1.5;
       this.setState(PlayerState.ATTACK2);
     } else {
-      this.attackDamage = CONFIG.LIGHT_DAMAGE * 1.8;
-      this.attackKnockback = CONFIG.KNOCKBACK_LIGHT * 1.4 * this.facing;
+      this.attackDamage = CONFIG.LIGHT_DAMAGE * 2.5;
+      this.attackKnockback = CONFIG.KNOCKBACK_LIGHT * 1.6 * this.facing;
       this.lightComboStep = 0;
       this.setState(PlayerState.ATTACK3);
     }
@@ -388,6 +388,8 @@ class Player {
         this.scene.addCombo(1);
         this.scene.triggerHitPause(isHeavy ? CONFIG.HIT_PAUSE_HEAVY : CONFIG.HIT_PAUSE_NORMAL);
         this.scene.spawnHitParticles(enemy.x, enemy.y - 20, isHeavy);
+        this.scene.showDamageNumber(enemy.x, enemy.y - 30, damage, isHeavy ? '#FFD700' : '#FFFFFF');
+        this.scene._totalDamageDealt += damage;
         if (isHeavy) this.scene.cameras.main.shake(80, 0.006);
       }
     });

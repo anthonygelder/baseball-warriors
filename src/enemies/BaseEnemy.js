@@ -39,9 +39,26 @@ class BaseEnemy extends Phaser.Physics.Arcade.Sprite {
 
     // Damage flash
     this._flashTimer = 0;
+
+    // Attack telegraph "!" indicator
+    this._alertText = scene.add.text(x, y - 60, '!', {
+      fontSize: '20px', fill: '#FF2200', fontFamily: 'Arial Black',
+      stroke: '#000000', strokeThickness: 3,
+    }).setOrigin(0.5).setDepth(25).setAlpha(0);
   }
 
   setState(newState) {
+    if (newState === EnemyState.ATTACK && this.state !== EnemyState.ATTACK) {
+      this._alertText.setAlpha(1).setScale(1);
+      this.scene.tweens.add({
+        targets: this._alertText,
+        scaleX: 1.5, scaleY: 1.5,
+        duration: 120,
+        yoyo: true,
+        ease: 'Back.Out',
+        onComplete: () => { if (this._alertText && this._alertText.active) this._alertText.setAlpha(0); },
+      });
+    }
     this.state = newState;
     this.stateTimer = 0;
   }
@@ -92,6 +109,11 @@ class BaseEnemy extends Phaser.Physics.Arcade.Sprite {
 
     // Draw HP bar
     this._drawHPBar();
+
+    // Sync alert text position
+    if (this._alertText && this._alertText.active) {
+      this._alertText.setPosition(this.x, this.y - 60);
+    }
   }
 
   _updateIdle(delta) {
@@ -186,6 +208,7 @@ class BaseEnemy extends Phaser.Physics.Arcade.Sprite {
   die() {
     this.setState(EnemyState.DEAD);
     if (this._hpBar && this._hpBar.active) this._hpBar.destroy();
+    if (this._alertText && this._alertText.active) this._alertText.destroy();
 
     SoundEngine.enemyDeath();
 
@@ -255,9 +278,8 @@ class BaseEnemy extends Phaser.Physics.Arcade.Sprite {
   }
 
   destroy() {
-    if (this._hpBar && this._hpBar.active) {
-      this._hpBar.destroy();
-    }
+    if (this._hpBar && this._hpBar.active) this._hpBar.destroy();
+    if (this._alertText && this._alertText.active) this._alertText.destroy();
     super.destroy();
   }
 }

@@ -32,6 +32,32 @@ class UIScene extends Phaser.Scene {
     // ── Throw/dash cooldown indicators ───────────────────────────────────────
     this._cooldownG = this.add.graphics().setScrollFactor(0).setDepth(100);
 
+    // ── Mute button (top right) ───────────────────────────────────────────────
+    this._muteBtn = this.add.text(CONFIG.WIDTH - 12, 12, 'SFX: ON', {
+      fontSize: '12px', fill: '#AAAAAA', fontFamily: 'Arial',
+      stroke: '#000000', strokeThickness: 2,
+    }).setScrollFactor(0).setDepth(110).setOrigin(1, 0)
+      .setInteractive({ cursor: 'pointer' });
+
+    this._muteBtn.on('pointerover', () => this._muteBtn.setStyle({ fill: '#FFFFFF' }));
+    this._muteBtn.on('pointerout',  () => this._muteBtn.setStyle({ fill: '#AAAAAA' }));
+    this._muteBtn.on('pointerdown', () => {
+      const muted = SoundEngine.toggleMute();
+      this._muteBtn.setText(muted ? 'SFX: OFF' : 'SFX: ON');
+    });
+
+    // ── Pause overlay (hidden by default) ────────────────────────────────────
+    this._pauseOverlay = null;
+    gs.events.on('pauseToggled', (paused) => {
+      if (paused) this._showPause();
+      else this._hidePause();
+    });
+
+    // ── ESC key to toggle pause ───────────────────────────────────────────────
+    this.input.keyboard.on('keydown-ESC', () => {
+      if (gs && gs._togglePause) gs._togglePause();
+    });
+
     // ── Listen to game scene events ──────────────────────────────────────────
     gs.events.on('comboChanged', (val) => {
       this._combo.setCombo(val);
@@ -41,6 +67,57 @@ class UIScene extends Phaser.Scene {
     this._hpBar1.draw(gs.player1.hp, gs.player1.maxHP);
     if (gs.player2) {
       this._hpBar2.draw(gs.player2.hp, gs.player2.maxHP);
+    }
+  }
+
+  _showPause() {
+    if (this._pauseOverlay) return;
+    const W = CONFIG.WIDTH, H = CONFIG.HEIGHT;
+    this._pauseOverlay = this.add.container(0, 0).setDepth(200).setScrollFactor(0);
+
+    const bg       = this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.65);
+    const title    = this.add.text(W / 2, H / 2 - 70, 'PAUSED', {
+      fontSize: '52px', fill: '#FFFFFF', fontFamily: 'Arial Black',
+      stroke: '#000000', strokeThickness: 7,
+    }).setOrigin(0.5);
+    const hint     = this.add.text(W / 2, H / 2 - 20, 'Press ESC to resume', {
+      fontSize: '14px', fill: '#888888', fontFamily: 'Arial',
+    }).setOrigin(0.5);
+
+    const resumeBg  = this.add.rectangle(W / 2, H / 2 + 40, 220, 52, 0x224400).setInteractive({ cursor: 'pointer' });
+    const resumeTxt = this.add.text(W / 2, H / 2 + 40, 'RESUME', {
+      fontSize: '24px', fill: '#88FF44', fontFamily: 'Arial Black',
+      stroke: '#000000', strokeThickness: 4,
+    }).setOrigin(0.5);
+
+    const quitBg  = this.add.rectangle(W / 2, H / 2 + 110, 220, 52, 0x440000).setInteractive({ cursor: 'pointer' });
+    const quitTxt = this.add.text(W / 2, H / 2 + 110, 'QUIT TO TITLE', {
+      fontSize: '20px', fill: '#FF8888', fontFamily: 'Arial Black',
+      stroke: '#000000', strokeThickness: 4,
+    }).setOrigin(0.5);
+
+    resumeBg.on('pointerover', () => resumeBg.setFillStyle(0x336600));
+    resumeBg.on('pointerout',  () => resumeBg.setFillStyle(0x224400));
+    resumeBg.on('pointerdown', () => this.gameScene._togglePause());
+
+    quitBg.on('pointerover', () => quitBg.setFillStyle(0x660000));
+    quitBg.on('pointerout',  () => quitBg.setFillStyle(0x440000));
+    quitBg.on('pointerdown', () => {
+      this.gameScene._paused = false;
+      this.gameScene._gameEnded = true;
+      this.gameScene.physics.resume();
+      this.gameScene.tweens.resumeAll();
+      this.scene.stop('UIScene');
+      this.gameScene.scene.start('TitleScene');
+    });
+
+    this._pauseOverlay.add([bg, title, hint, resumeBg, resumeTxt, quitBg, quitTxt]);
+  }
+
+  _hidePause() {
+    if (this._pauseOverlay) {
+      this._pauseOverlay.destroy();
+      this._pauseOverlay = null;
     }
   }
 
@@ -57,6 +134,12 @@ class UIScene extends Phaser.Scene {
     if (!gs || !gs.scene.isActive()) return;
 
     this._combo.update(delta);
+
+    // Combo reset timer bar
+    const timerRatio = gs.comboCount > 0
+      ? gs.comboResetTimer / CONFIG.COMBO_RESET_TIME
+      : 0;
+    this._combo.setResetTimer(timerRatio);
 
     // Update cooldown pips
     this._drawCooldowns(gs);
