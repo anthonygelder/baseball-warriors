@@ -1,3 +1,5 @@
+console.log('[Game] main.js loaded — v2');
+
 const gameConfig = {
   type: Phaser.AUTO,
   width: CONFIG.WIDTH,

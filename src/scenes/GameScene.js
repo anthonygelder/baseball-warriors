@@ -567,7 +567,7 @@ class GameScene extends Phaser.Scene {
     this.unlockCamera(CONFIG.WORLD_WIDTH);
     this.showZoneTitle('LEVEL CLEAR!');
 
-    this.time.delayedCall(2500, () => {
+    this.time.delayedCall(1000, () => {
       if (this._gameEnded) return;
       this._gameEnded = true;
       this.cameras.main.fade(600, 0, 0, 0);
@@ -924,14 +924,13 @@ class GameScene extends Phaser.Scene {
   }
 
   showZoneTitle(name) {
-    const x = this.cameras.main.scrollX + CONFIG.WIDTH / 2;
-    const t = this.add.text(x, CONFIG.HEIGHT / 2 - 80, name, {
+    const t = this.add.text(CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2 - 80, name, {
       fontSize: '28px',
       fill: '#FFFFFF',
       fontFamily: 'Arial Black',
       stroke: '#000000',
       strokeThickness: 5,
-    }).setOrigin(0.5).setDepth(60);
+    }).setOrigin(0.5).setDepth(60).setScrollFactor(0);
 
     this.tweens.add({
       targets: t,
@@ -946,17 +945,16 @@ class GameScene extends Phaser.Scene {
 
   showBossIntro() {
     this.cameras.main.shake(400, 0.02);
-    const x = this.cameras.main.scrollX + CONFIG.WIDTH / 2;
 
-    const t1 = this.add.text(x, CONFIG.HEIGHT / 2 - 60, 'RIVAL CAPTAIN', {
+    const t1 = this.add.text(CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2 - 60, 'RIVAL CAPTAIN', {
       fontSize: '36px', fill: '#FF2200', fontFamily: 'Arial Black',
       stroke: '#000000', strokeThickness: 6,
-    }).setOrigin(0.5).setDepth(60);
+    }).setOrigin(0.5).setDepth(60).setScrollFactor(0);
 
-    const t2 = this.add.text(x, CONFIG.HEIGHT / 2, 'THE BOSS', {
+    const t2 = this.add.text(CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2, 'THE BOSS', {
       fontSize: '20px', fill: '#FF8800', fontFamily: 'Arial Black',
       stroke: '#000000', strokeThickness: 4,
-    }).setOrigin(0.5).setDepth(60);
+    }).setOrigin(0.5).setDepth(60).setScrollFactor(0);
 
     [t1, t2].forEach((t, i) => {
       this.tweens.add({
@@ -1014,20 +1012,19 @@ class GameScene extends Phaser.Scene {
     });
 
     this.time.delayedCall(1500, () => {
-      const x = this.cameras.main.scrollX + CONFIG.WIDTH / 2;
-      this.add.text(x, CONFIG.HEIGHT / 2 - 70, 'YOU WIN!', {
+      this.add.text(CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2 - 70, 'YOU WIN!', {
         fontSize: '56px', fill: '#FFD700', fontFamily: 'Arial Black',
         stroke: '#000000', strokeThickness: 8,
-      }).setOrigin(0.5).setDepth(100);
+      }).setOrigin(0.5).setDepth(100).setScrollFactor(0);
 
-      this.add.text(x, CONFIG.HEIGHT / 2, 'The Sandlot is yours.', {
+      this.add.text(CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2, 'The Sandlot is yours.', {
         fontSize: '22px', fill: '#FFFFFF', fontFamily: 'Arial',
         stroke: '#000000', strokeThickness: 3,
-      }).setOrigin(0.5).setDepth(100);
+      }).setOrigin(0.5).setDepth(100).setScrollFactor(0);
 
-      this.add.text(x, CONFIG.HEIGHT / 2 + 40, `Total Damage: ${Math.ceil(this._totalDamageDealt + this.inheritedDamage)}   Combo: ${this.comboCount}   Time: ${this._getElapsedTime()}`, {
+      this.add.text(CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2 + 40, `Total Damage: ${Math.ceil(this._totalDamageDealt + this.inheritedDamage)}   Combo: ${this.comboCount}   Time: ${this._getElapsedTime()}`, {
         fontSize: '16px', fill: '#88FFFF', fontFamily: 'Arial',
-      }).setOrigin(0.5).setDepth(100);
+      }).setOrigin(0.5).setDepth(100).setScrollFactor(0);
 
       this.time.delayedCall(4500, () => {
         if (this.scene.isActive('UIScene')) this.scene.stop('UIScene');
@@ -1042,15 +1039,14 @@ class GameScene extends Phaser.Scene {
     this._gameEnded = true;
 
     this.time.delayedCall(1200, () => {
-      const x = this.cameras.main.scrollX + CONFIG.WIDTH / 2;
-      this.add.text(x, CONFIG.HEIGHT / 2 - 50, 'GAME OVER', {
+      this.add.text(CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2 - 50, 'GAME OVER', {
         fontSize: '56px', fill: '#FF2200', fontFamily: 'Arial Black',
         stroke: '#000000', strokeThickness: 8,
-      }).setOrigin(0.5).setDepth(100);
+      }).setOrigin(0.5).setDepth(100).setScrollFactor(0);
 
-      this.add.text(x, CONFIG.HEIGHT / 2 + 10, `Damage: ${Math.ceil(this._totalDamageDealt + this.inheritedDamage)}   Time: ${this._getElapsedTime()}`, {
+      this.add.text(CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2 + 10, `Damage: ${Math.ceil(this._totalDamageDealt + this.inheritedDamage)}   Time: ${this._getElapsedTime()}`, {
         fontSize: '16px', fill: '#FFAAAA', fontFamily: 'Arial',
-      }).setOrigin(0.5).setDepth(100);
+      }).setOrigin(0.5).setDepth(100).setScrollFactor(0);
 
       this.time.delayedCall(3500, () => {
         if (this.scene.isActive('UIScene')) this.scene.stop('UIScene');

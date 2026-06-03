@@ -85,6 +85,7 @@ class WaveManager {
     }
 
     if (!this.zoneCleared && this.aliveEnemies <= 0 && this._spawnQueue.length === 0) {
+      console.log('[WaveManager] Level cleared! Emitting event.');
       this._onLevelCleared();
     }
   }

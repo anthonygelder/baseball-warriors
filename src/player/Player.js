@@ -57,12 +57,22 @@ class Player {
     // Animation helpers
     this._wasGrounded = false;
     this._landSquash  = 0;
+    this._lastAnimKey = '';
 
     // Create physics sprite
-    const texKey = playerIndex === 0 ? 'player1' : 'player2';
-    this.sprite = scene.physics.add.sprite(x, y, texKey);
-    this.sprite.body.setSize(40, 62);
-    this.sprite.body.setOffset(4, 2);
+    if (playerIndex === 0) {
+      // P1 — The Moose (sprite sheet)
+      this.sprite = scene.physics.add.sprite(x, y, 'moose', 'idle_0');
+      this.sprite.setScale(0.52);
+      // Body offset in world-px: center horizontally in 55px display, feet near bottom
+      this.sprite.body.setSize(40, 62);
+      this.sprite.body.setOffset(8, 26);
+    } else {
+      // P2 — Bear Catcher (procedural)
+      this.sprite = scene.physics.add.sprite(x, y, 'player2');
+      this.sprite.body.setSize(44, 66);
+      this.sprite.body.setOffset(4, 4);
+    }
     this.sprite.body.setGravityY(CONFIG.GRAVITY);
     this.sprite.setCollideWorldBounds(false);
     this.sprite.setDepth(10);
@@ -504,6 +514,39 @@ class Player {
 
   // ── Visuals ────────────────────────────────────────────────────────────────
 
+  // ── Moose animation ──────────────────────────────────────────────────────
+
+  _updateMooseAnimation() {
+    let animKey;
+    let loop = true;
+
+    switch (this.state) {
+      case PlayerState.WALK:
+      case PlayerState.DASH:
+        animKey = 'moose-walk'; break;
+      case PlayerState.ATTACK:
+      case PlayerState.ATTACK2:
+      case PlayerState.ATTACK3:
+      case PlayerState.HEAVY:
+      case PlayerState.THROW:
+        animKey = 'moose-attack'; loop = false; break;
+      case PlayerState.STUNNED:
+        animKey = 'moose-block'; loop = false; break;
+      case PlayerState.DEAD:
+        // Hold last frame — don't restart
+        return;
+      default:
+        animKey = 'moose-idle'; break;
+    }
+
+    if (loop) {
+      this.sprite.play(animKey, true);
+    } else if (this._lastAnimKey !== animKey) {
+      this.sprite.play(animKey, false);
+    }
+    this._lastAnimKey = animKey;
+  }
+
   _updateVisuals(delta) {
     const x = this.sprite.x;
     const y = this.sprite.y;
@@ -512,18 +555,28 @@ class Player {
     this._swingArc.clear();
     this._dashTrailGraphic.clear();
 
+    // ── Moose animations (P1) ────────────────────────────────────────────────
+    if (this.playerIndex === 0) {
+      this._updateMooseAnimation();
+    }
+
     // ── Sprite scale / angle animation ──────────────────────────────────────
+    const BASE = this.playerIndex === 0 ? 0.52 : 1.0;
+
     if (this._landSquash > 0) {
       this._landSquash = Math.max(0, this._landSquash - delta / 130);
       const t = this._landSquash;
-      this.sprite.setScale(1 + t * 0.4, 1 - t * 0.38);
+      this.sprite.setScale(BASE * (1 + t * 0.35), BASE * (1 - t * 0.32));
       this.sprite.setAngle(0);
     } else {
       let sx = 1, sy = 1, ang = 0;
       switch (this.state) {
         case PlayerState.WALK:
-          sy  = 1 + Math.abs(Math.sin(this.stateTimer * 0.017)) * 0.09;
-          sx  = 2 - sy; // inverse squash
+          // For moose the sprite animation handles the walk; just a subtle bob
+          if (this.playerIndex !== 0) {
+            sy  = 1 + Math.abs(Math.sin(this.stateTimer * 0.017)) * 0.09;
+            sx  = 2 - sy;
+          }
           break;
         case PlayerState.JUMP:
           sx = 0.88; sy = 1.14;
@@ -551,7 +604,7 @@ class Player {
           ang = this.facing * 90;
           break;
       }
-      this.sprite.setScale(sx, sy);
+      this.sprite.setScale(BASE * sx, BASE * sy);
       this.sprite.setAngle(ang);
     }
 
@@ -593,11 +646,13 @@ class Player {
     // Dash trail
     if (this._dashTrail.length > 0) {
       const playerColor = this.playerIndex === 0 ? 0x4488FF : 0xFF4444;
+      const trailW = this.playerIndex === 0 ? 28 : 22;
+      const trailH = this.playerIndex === 0 ? 51 : 34;
       for (let i = 0; i < this._dashTrail.length; i++) {
         const t = this._dashTrail[i];
-        const alpha = (i / this._dashTrail.length) * 0.4;
+        const alpha = (i / this._dashTrail.length) * 0.35;
         this._dashTrailGraphic.fillStyle(playerColor, alpha);
-        this._dashTrailGraphic.fillRect(t.x - 20, t.y - 31, 40, 62);
+        this._dashTrailGraphic.fillRect(t.x - trailW / 2, t.y - trailH / 2, trailW, trailH);
       }
     }
 

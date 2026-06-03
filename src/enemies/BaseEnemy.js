@@ -193,6 +193,7 @@ class BaseEnemy extends Phaser.Physics.Arcade.Sprite {
     if (this.state === EnemyState.DEAD) return;
 
     this.hp -= amount;
+    console.log('[Enemy] takeDamage', amount, '→ hp:', this.hp);
     this._flashTimer = 80;
 
     this.body.setVelocity(knockbackX, knockbackY);
@@ -206,7 +207,10 @@ class BaseEnemy extends Phaser.Physics.Arcade.Sprite {
   }
 
   die() {
+    console.log('[Enemy] die() called');
     this.setState(EnemyState.DEAD);
+    this.body.setVelocity(0, 0);
+    this.body.enable = false;
     if (this._hpBar && this._hpBar.active) this._hpBar.destroy();
     if (this._alertText && this._alertText.active) this._alertText.destroy();
 
@@ -230,6 +234,7 @@ class BaseEnemy extends Phaser.Physics.Arcade.Sprite {
 
     if (this.scene.waveManager) {
       this.scene.waveManager.onEnemyDied(this);
+      console.log('[Enemy] died, aliveEnemies now:', this.scene.waveManager.aliveEnemies);
     }
   }
 
