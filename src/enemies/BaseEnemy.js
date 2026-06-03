@@ -16,6 +16,7 @@ class BaseEnemy extends Phaser.Physics.Arcade.Sprite {
     this.body.setSize(44, 60);
     this.body.setOffset(2, 4);
     this.body.setGravityY(CONFIG.GRAVITY);
+    this.body.setMaxVelocityY(900);
     this.setDepth(8);
 
     this.maxHP = CONFIG.ENEMY_HP;

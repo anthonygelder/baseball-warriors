@@ -61,12 +61,13 @@ class Player {
 
     // Create physics sprite
     if (playerIndex === 0) {
-      // P1 — The Moose (sprite sheet)
-      this.sprite = scene.physics.add.sprite(x, y, 'moose', 'idle_0');
-      this.sprite.setScale(0.52);
-      // Body offset in world-px: center horizontally in 55px display, feet near bottom
-      this.sprite.body.setSize(40, 62);
-      this.sprite.body.setOffset(8, 26);
+      // P1 — The Moose (individual RGBA frames, scale 0.5 → ~60×96px displayed)
+      this.sprite = scene.physics.add.sprite(x, y, 'moose_idle_1');
+      this.sprite.setScale(0.5);
+      // body.bottom = sprite.y + scaleY*(sourceH*0.5 + offsetY)
+      // With sourceH=96, offsetY=48 at scale 0.5: body.bottom = sprite.y + 48 (sprite feet)
+      this.sprite.body.setSize(100, 96);
+      this.sprite.body.setOffset(0, 48);
     } else {
       // P2 — Bear Catcher (procedural)
       this.sprite = scene.physics.add.sprite(x, y, 'player2');
@@ -561,7 +562,7 @@ class Player {
     }
 
     // ── Sprite scale / angle animation ──────────────────────────────────────
-    const BASE = this.playerIndex === 0 ? 0.52 : 1.0;
+    const BASE = this.playerIndex === 0 ? 0.5 : 1.0;
 
     if (this._landSquash > 0) {
       this._landSquash = Math.max(0, this._landSquash - delta / 130);

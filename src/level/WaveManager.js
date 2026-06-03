@@ -117,7 +117,10 @@ class WaveManager {
       enemy.attackDamage = Math.round(CONFIG.ENEMY_ATTACK_DAMAGE * 1.7);
       enemy.attackDelay  = 1000;
       enemy.setScale(1.15);
+      // Recalculate body to match scaled sprite so feet sit on the ground
       enemy.body.setSize(48, 64);
+      enemy.body.setOffset(4, 18);
+      enemy.body.setMaxVelocityY(900);
     } else {
       enemy = new BaseEnemy(this.scene, x, groundY);
     }

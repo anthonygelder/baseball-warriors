@@ -245,6 +245,8 @@ class GameScene extends Phaser.Scene {
 
   _buildLevel() {
     const W       = CONFIG.WORLD_WIDTH;
+    // Match the physics world to the level width so ground tiles at any x work
+    this.physics.world.setBounds(0, 0, W, CONFIG.HEIGHT + 500);
     const def     = LEVEL_DEFS[this.levelIndex];
     const tileKey = def.groundKey;
     const tileW   = 64, groundH = 32;
@@ -361,8 +363,11 @@ class GameScene extends Phaser.Scene {
   }
 
   _createPlayers() {
-    this.player1 = new Player(this, 160, CONFIG.GROUND_Y - 40, 0);
+    this.player1 = new Player(this, 160, CONFIG.GROUND_Y - 60, 0);
     this.player2 = this.numPlayers >= 2 ? new Player(this, 240, CONFIG.GROUND_Y - 40, 1) : null;
+    // Cap fall speed so players can't tunnel through 32px-thick ground tiles at low FPS
+    this.player1.sprite.body.setMaxVelocityY(900);
+    if (this.player2) this.player2.sprite.body.setMaxVelocityY(900);
     this._players = this.player2 ? [this.player1, this.player2] : [this.player1];
 
     // Restore HP carried over from previous level

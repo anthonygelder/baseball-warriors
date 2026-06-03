@@ -4,12 +4,16 @@ class BootScene extends Phaser.Scene {
   }
 
   preload() {
-    this.load.image('moose_raw', 'src/playable_character_moose_assets.png');
+    // Moose P1 — individual RGBA frames (no chromakey needed)
+    for (let i = 1; i <= 4; i++) this.load.image(`moose_idle_${i}`,  `src/sprites/idle_frame${i}.png`);
+    for (let i = 1; i <= 8; i++) this.load.image(`moose_walk_${i}`,  `src/sprites/walk_frame${i}.png`);
+    for (let i = 1; i <= 4; i++) this.load.image(`moose_atk_${i}`,   `src/sprites/broom_atk_frame${i}.png`);
+    for (let i = 1; i <= 3; i++) this.load.image(`moose_blk_${i}`,   `src/sprites/block_frame${i}.png`);
   }
 
   create() {
-    // ── Moose sprite sheet (P1) ───────────────────────────────────────────────
-    this._processMooseSprite();
+    // ── Moose P1 animations (from individual RGBA frames) ────────────────────
+    this._createMooseAnims();
 
     // ── Player 2 texture (Bear Catcher) ──────────────────────────────────────
     this._makeBearCatcher('player2');
@@ -44,132 +48,14 @@ class BootScene extends Phaser.Scene {
 
   // ── Moose sprite sheet processing ─────────────────────────────────────────
 
-  _processMooseSprite() {
-    const rawTex = this.textures.get('moose_raw');
-    const srcImg = rawTex.getSourceImage();
-
-    const W = srcImg.width, H = srcImg.height;
-    const canvas = document.createElement('canvas');
-    canvas.width  = W;
-    canvas.height = H;
-    const ctx = canvas.getContext('2d');
-    ctx.drawImage(srcImg, 0, 0);
-
-    const imageData = ctx.getImageData(0, 0, W, H);
-    const data = imageData.data;
-
-    // Sample background color from a spot known to be solid BG (skip dark navy header)
-    const sampleIdx = (70 * W + 10) * 4;
-    const bgR = data[sampleIdx], bgG = data[sampleIdx + 1], bgB = data[sampleIdx + 2];
-    console.log('[Moose] BG sample (70,10):', bgR, bgG, bgB);
-
-    // Flood-fill chromakey from all image edges — only removes connected background,
-    // preserving any interior pixels that happen to match the BG color
-    const TOLERANCE = 32;
-    const visited = new Uint8Array(W * H);
-    const queue = new Int32Array(W * H);
-    let qHead = 0, qTail = 0;
-
-    const isBG = (pi) => {
-      const i = pi * 4;
-      return data[i + 3] > 10 &&
-             Math.abs(data[i]     - bgR) <= TOLERANCE &&
-             Math.abs(data[i + 1] - bgG) <= TOLERANCE &&
-             Math.abs(data[i + 2] - bgB) <= TOLERANCE;
-    };
-
-    const enqueue = (pi) => {
-      if (!visited[pi] && isBG(pi)) { visited[pi] = 1; queue[qTail++] = pi; }
-    };
-
-    for (let x = 0; x < W; x++) { enqueue(x); enqueue((H - 1) * W + x); }
-    for (let y = 0; y < H; y++) { enqueue(y * W); enqueue(y * W + W - 1); }
-
-    while (qHead < qTail) {
-      const pi = queue[qHead++];
-      data[pi * 4 + 3] = 0;
-      const x = pi % W, y = (pi / W) | 0;
-      if (x > 0)     enqueue(pi - 1);
-      if (x < W - 1) enqueue(pi + 1);
-      if (y > 0)     enqueue(pi - W);
-      if (y < H - 1) enqueue(pi + W);
-    }
-
-    // Always erase the dark navy header (y < 65)
-    for (let y = 0; y < 65; y++)
-      for (let x = 0; x < W; x++)
-        data[(y * W + x) * 4 + 3] = 0;
-
-    ctx.putImageData(imageData, 0, 0);
-    this.textures.addCanvas('moose', canvas);
-
-    // Frame layout (from pixel-density analysis of the sheet)
-    const tex = this.textures.get('moose');
-    const FW  = 106;
-
-    for (let i = 0; i < 4; i++) tex.add(`idle_${i}`,   0, 300 + i * FW, 62,  FW, 186);
-    for (let i = 0; i < 8; i++) tex.add(`walk_${i}`,   0, 137 + i * FW, 260, FW, 194);
-    for (let i = 0; i < 4; i++) tex.add(`attack_${i}`, 0, 137 + i * FW, 535, FW, 178);
-    for (let i = 0; i < 3; i++) tex.add(`block_${i}`,  0, 650 + i * FW, 535, FW, 178);
-
-    // Count opaque pixels per frame to verify coordinates
-    const countOpaque = (fx, fy, fw, fh) => {
-      let n = 0;
-      for (let py = fy; py < fy + fh; py++)
-        for (let px = fx; px < fx + fw; px++)
-          if (data[(py * W + px) * 4 + 3] > 64) n++;
-      return n;
-    };
-    console.log('[Moose] idle_0  opaque px:', countOpaque(300, 62,  FW, 186));
-    console.log('[Moose] walk_0  opaque px:', countOpaque(137, 260, FW, 194));
-    console.log('[Moose] atk_0   opaque px:', countOpaque(137, 535, FW, 178));
-    console.log('[Moose] block_0 opaque px:', countOpaque(650, 535, FW, 178));
-
-    // Diagnostic overlay — shows processed sheet with frame outlines
-    // Click to dismiss. Remove _addMooseDebugOverlay call once coords look right.
-    this._addMooseDebugOverlay(canvas, FW);
-
-    const buildFrames = (prefix, count) =>
-      Array.from({ length: count }, (_, i) => ({ key: 'moose', frame: `${prefix}${i}` }));
-
-    this.anims.create({ key: 'moose-idle',   frames: buildFrames('idle_',   4), frameRate: 4,  repeat: -1 });
-    this.anims.create({ key: 'moose-walk',   frames: buildFrames('walk_',   8), frameRate: 9,  repeat: -1 });
-    this.anims.create({ key: 'moose-attack', frames: buildFrames('attack_', 4), frameRate: 12, repeat: 0  });
-    this.anims.create({ key: 'moose-block',  frames: buildFrames('block_',  3), frameRate: 8,  repeat: 0  });
+  _createMooseAnims() {
+    const frames = (prefix, n) =>
+      Array.from({ length: n }, (_, i) => ({ key: `${prefix}${i + 1}` }));
+    this.anims.create({ key: 'moose-idle',   frames: frames('moose_idle_', 4), frameRate: 5,  repeat: -1 });
+    this.anims.create({ key: 'moose-walk',   frames: frames('moose_walk_', 8), frameRate: 10, repeat: -1 });
+    this.anims.create({ key: 'moose-attack', frames: frames('moose_atk_',  4), frameRate: 12, repeat: 0  });
+    this.anims.create({ key: 'moose-block',  frames: frames('moose_blk_',  3), frameRate: 8,  repeat: 0  });
   }
-
-  _addMooseDebugOverlay(canvas, FW) {
-    const sc = 512 / 1024;
-    const dbg = document.createElement('canvas');
-    dbg.width = 512; dbg.height = 512;
-    dbg.style.cssText = 'position:fixed;top:0;right:0;z-index:9999;border:2px solid red;' +
-      'background:#333;cursor:pointer;opacity:0.92;';
-    dbg.title = 'Moose texture debug — click to hide';
-    dbg.onclick = () => dbg.remove();
-    const dc = dbg.getContext('2d');
-    // Draw the processed sheet (transparent parts show as #333)
-    dc.drawImage(canvas, 0, 0, canvas.width, canvas.height, 0, 0, 512, 512);
-    // Frame outlines
-    const frames = [
-      { label: 'IDLE', color: '#FFFF00', x: 300, y: 62,  w: FW, h: 186, count: 4 },
-      { label: 'WALK', color: '#00FFFF', x: 137, y: 260, w: FW, h: 194, count: 8 },
-      { label: 'ATK',  color: '#00FF00', x: 137, y: 535, w: FW, h: 178, count: 4 },
-      { label: 'BLK',  color: '#FF8800', x: 650, y: 535, w: FW, h: 178, count: 3 },
-    ];
-    dc.font = '8px monospace';
-    for (const fr of frames) {
-      dc.strokeStyle = fr.color; dc.lineWidth = 1.5;
-      dc.fillStyle = fr.color;
-      for (let i = 0; i < fr.count; i++) {
-        dc.strokeRect((fr.x + i * fr.w) * sc, fr.y * sc, fr.w * sc, fr.h * sc);
-        dc.fillText(`${fr.label}${i}`, (fr.x + i * fr.w + 2) * sc, (fr.y + 10) * sc);
-      }
-    }
-    dc.fillStyle = '#FFF'; dc.font = '9px monospace';
-    dc.fillText('IDLE=ylw WALK=cyn ATK=grn BLK=org  [click to close]', 3, 508);
-    document.body.appendChild(dbg);
-  }
-
 
   _makeBearCatcher(key) {
     const W = 52, H = 72;
